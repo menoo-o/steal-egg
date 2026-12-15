@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mine Shaft Schedule (PKT)</title>
+<meta name="claude:search" content="A live schedule for the Steal an Egg Roblox mine shaft event in Pakistan time. It shows a countdown to the next opening, the next five windows, and a full 24-hour table. Plain, minimal layout that follows light and dark mode.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fafaf7;--fg:#1c1c1a;--muted:#6b6b66;--line:#dcdcd5;--accent:#c2410c;--tint:#fff1e6;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171716;--fg:#ececE6;--muted:#9a9a93;--line:#333330;--accent:#fb923c;--tint:#2a2018}}
+:root[data-theme="dark"]{--bg:#171716;--fg:#ececE6;--muted:#9a9a93;--line:#333330;--accent:#fb923c;--tint:#2a2018}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 Georgia,"Times New Roman",serif}
+main{max-width:34rem;margin:0 auto;padding:1.5rem 1rem 3rem}
+h1{font-size:1.1rem;margin:0 0 .25rem}
+.muted{color:var(--muted);font-size:.9rem}
+.hero{border:2px solid var(--accent);background:var(--tint);padding:1.25rem;margin:1.25rem 0;text-align:center}
+.hero .t{font-size:2.6rem;font-weight:bold;line-height:1.1;margin:.25rem 0}
+.hero .cd{font-size:1.6rem;color:var(--accent);font-variant-numeric:tabular-nums}
+.badge{display:inline-block;margin-top:.5rem;font-size:.9rem;border:1px solid var(--accent);padding:.1rem .6rem}
+h2{font-size:1rem;margin:2rem 0 .5rem}
+ol{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;padding:.5rem .25rem;border-bottom:1px solid var(--line)}
+li.first{font-weight:bold;background:var(--tint)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:.35rem .25rem;border-bottom:1px solid var(--line)}
+th{font-weight:normal;color:var(--muted);font-size:.85rem}
+td.past{color:var(--muted);opacity:.55}
+td.open{background:var(--accent);color:var(--bg);font-weight:bold}
+td.next{background:var(--tint);outline:2px solid var(--accent);font-weight:bold}
+td.soon{background:var(--tint)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Steal an Egg: mine shaft schedule</h1>
+  <div class="muted">Pakistan time. Opens at :00 and :30, stays open 5 minutes. Now: <span id="now">--</span></div>
+
+  <section class="hero" aria-live="polite">
+    <div class="muted">Upcoming window</div>
+    <div class="t" id="nextTime">--</div>
+    <div class="cd" id="nextCd">--</div>
+    <div class="badge" id="status" hidden></div>
+  </section>
+
+  <h2>Next 5 windows</h2>
+  <ol id="list"></ol>
+
+  <h2>Today, all 24 hours</h2>
+  <table>
+    <thead><tr><th>Hour</th><th>First window</th><th>Second window</th></tr></thead>
+    <tbody id="grid"></tbody>
+  </table>
+  <p class="muted">Based on a 12:12 PM reading with 17:59 left, so the cycle is a 25-minute wait plus 5 minutes open. A new server or game restart can shift it; if the in-game timer disagrees, trust the game.</p>
+</main>
+<script>
+(function(){
+  var D=86400,H=1800,OPEN=300;
+  function pad(n){return n<10?"0"+n:""+n}
+  function fmt(sec){
+    sec=((sec%D)+D)%D;
+    var h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),ap=h>=12?"PM":"AM",h12=h%12||12;
+    return h12+":"+pad(m)+" "+ap;
+  }
+  function cd(sec){
+    var h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;
+    return (h?h+":"+pad(m):m)+":"+pad(s);
+  }
+  // Build the static 24-hour grid once
+  var rows="";
+  for(var h=0;h<24;h++){
+    var h12=h%12||12,ap=h>=12?"PM":"AM";
+    rows+="<tr><td>"+h12+" "+ap+"</td>";
+    for(var k=0;k<2;k++){
+      var st=h*3600+k*H;
+      rows+='<td data-s="'+st+'">'+fmt(st)+" to "+fmt(st+OPEN)+"</td>";
+    }
+    rows+="</tr>";
+  }
+  document.getElementById("grid").innerHTML=rows;
+  var cells=document.querySelectorAll("#grid td[data-s]");
+
+  function tick(){
+    // Pakistan is UTC+5 all year, so shift UTC by 5 hours
+    var k=new Date(Date.now()+5*3600*1000);
+    var s=k.getUTCHours()*3600+k.getUTCMinutes()*60+k.getUTCSeconds();
+    document.getElementById("now").textContent=fmt(s).replace(" "," ")+":"+pad(k.getUTCSeconds());
+
+    var slot=Math.floor(s/H),isOpen=(s%H)<OPEN;
+    var nextStart=(slot+1)*H;
+
+    document.getElementById("nextTime").textContent=fmt(nextStart)+(nextStart>=D?" (tomorrow)":"");
+    document.getElementById("nextCd").textContent="in "+cd(nextStart-s);
+
+    var st=document.getElementById("status");
+    if(isOpen){st.hidden=false;st.textContent="Open now: closes in "+cd(slot*H+OPEN-s)}
+    else{st.hidden=true}
+
+    var out="";
+    for(var i=0;i<5;i++){
+      var a=nextStart+i*H;
+      out+='<li'+(i===0?' class="first"':'')+'><span>'+fmt(a)+" to "+fmt(a+OPEN)+(a>=D?" (tomorrow)":"")+'</span><span class="muted">in '+cd(a-s)+'</span></li>';
+    }
+    document.getElementById("list").innerHTML=out;
+
+    var upIdx=nextStart/H; // index among 48 slots (>=48 wraps to tomorrow)
+    for(var c=0;c<cells.length;c++){
+      var cs=+cells[c].getAttribute("data-s"),idx=cs/H,cls="";
+      if(isOpen&&idx===slot)cls="open";
+      else if(idx===upIdx%48)cls="next";
+      else if(idx>upIdx%48&&idx<=upIdx%48+4&&upIdx<48)cls="soon";
+      else if(idx<slot||(idx===slot&&!isOpen))cls="past";
+      cells[c].className=cls;
+    }
+  }
+  tick();setInterval(tick,1000);
+})();
+</script>
+</body>
+</html>
